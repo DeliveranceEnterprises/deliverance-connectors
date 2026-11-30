@@ -29,9 +29,22 @@ cp config/fleet.example.yaml config/my_fleet.yaml
 
 ## Run
 
+### Docker
+
+The connector runs in a container with Docker Compose. `run.sh` wraps the Compose setup:
+
 ```bash
-./run.sh
-# or
+./run.sh up       # build the image and start the connector in the background
+./run.sh logs     # follow the logs
+./run.sh down     # stop the connector and remove its container
+```
+
+`./run.sh --help` lists every command. It expects `config/.env` and `config/my_fleet.yaml`, and it uses `docker/docker-compose.yaml` when that file exists and `docker/docker-compose.example.yaml` otherwise. The container uses host networking so that it can reach the cameras on the local network.
+
+### Without Docker
+
+```bash
+set -a && source config/.env && set +a
 uv run ezviz-connector -c config/my_fleet.yaml
 ```
 
