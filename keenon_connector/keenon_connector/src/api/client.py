@@ -24,6 +24,20 @@ KEENON_SUCCESS = 610000
 KEENON_SUCCESS_ALT = 200  # some endpoints return 200 instead of 610000
 KEENON_TOKEN_EXPIRED = 610401
 KEENON_RATE_LIMITED = 610609  # "Interface calls too frequent"
+KEENON_IP_NOT_ALLOWED = 617001  # "Request IP not in ip white list"
+PUBLIC_IP_URL = "https://api.ipify.org"
+
+
+async def public_ip(timeout: float = 5.0) -> str:
+    """The address this connector reaches the internet from (what Keenon's IP
+    allowlist sees), or "" when it can't be told."""
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as http:
+            resp = await http.get(PUBLIC_IP_URL)
+            resp.raise_for_status()
+            return resp.text.strip()
+    except Exception:  # noqa: BLE001 — only informative
+        return ""
 # Refresh the token when this many seconds remain before expiry.
 TOKEN_REFRESH_MARGIN_S = 300.0
 # Recreate the HTTP connection pool after this many consecutive transport errors.
@@ -215,6 +229,17 @@ class KeenonAPIClient:
                 )
                 resp.raise_for_status()
                 body = resp.json()
+                if isinstance(body, dict) and "access_token" not in body:
+                    # Keenon answers refusals with HTTP 200 and its own code, e.g.
+                    # 617001 "Request IP not in ip white list": say that, not a KeyError.
+                    reason = f"Keenon refused the login: {body.get('code')} {body.get('msg')}"
+                    if str(body.get("code")) == str(KEENON_IP_NOT_ALLOWED):
+                        ip = await public_ip()
+                        reason += (
+                            f" — this connector's public IP is {ip}: add it to the Keenon IP allowlist"
+                            if ip else " — add this connector's public IP to the Keenon IP allowlist"
+                        )
+                    raise ValueError(reason)
                 token = body["access_token"]
                 expires_in = float(body["expires_in"])
             except httpx.TransportError:

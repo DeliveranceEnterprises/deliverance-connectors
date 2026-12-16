@@ -17,6 +17,8 @@ from keenon_connector.src.api.client import (
     KeenonAPIError,
     KeenonAuthError,
     KeenonRateLimitError,
+    PUBLIC_IP_URL,
+    public_ip,
 )
 
 BASE_URL = "https://es.robotkeenon.com"
@@ -275,6 +277,26 @@ async def test_failed_login_backs_off_exponentially(httpx_mock: HTTPXMock) -> No
         assert _token_requests(httpx_mock) == 1
     finally:
         await c.close()
+
+
+async def test_ip_allowlist_refusal_names_the_public_ip(httpx_mock: HTTPXMock) -> None:
+    """Keenon refuses logins from addresses not on its allowlist (HTTP 200, code 617001):
+    the error says so and gives the address to add."""
+    httpx_mock.add_response(
+        url=TOKEN_URL, json={"code": 617001, "msg": "Request IP not in ip white list"}
+    )
+    httpx_mock.add_response(url=PUBLIC_IP_URL, text="203.0.113.7")
+    c = KeenonAPIClient(api_domain=BASE_URL, client_id="cid", client_secret="csec")
+    try:
+        with pytest.raises(KeenonAuthError, match=r"617001 .*public IP is 203\.0\.113\.7"):
+            await c.get_robot_list("S1")
+    finally:
+        await c.close()
+
+
+async def test_public_ip_is_empty_when_unknown(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=PUBLIC_IP_URL, status_code=503)
+    assert await public_ip() == ""
 
 
 async def test_rate_limit_backs_off_without_login(

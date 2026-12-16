@@ -128,6 +128,7 @@ See the [wdc\_robot\_sdk README](wdc_robot_sdk/README.md) for details.
 ```
 deliverance-connectors/
 ├── account_cac/            # Account-level InOrbit resources shared by all connectors
+├── azure-connectors.json  # Connectors the platform tools deploy to Azure
 ├── keenon_connector/       # Keenon Cloud API connector
 │   ├── keenon_connector/   # Python package
 │   ├── cac/                # InOrbit Configuration-as-Code definitions
@@ -150,6 +151,7 @@ deliverance-connectors/
 │   ├── ezviz_connector/    # Python package
 │   ├── cac/
 │   ├── config/
+│   ├── docker/
 │   └── scripts/
 ├── turtlebot_connector/    # TurtleBot3 demo connector (Edge SDK + ROS 2 / Gazebo)
 │   ├── turtlebot_connector/ # Python package
@@ -182,6 +184,16 @@ uv run keenon-connector -c config/my_fleet.yaml
 ```
 
 Refer to each connector's README for full configuration details.
+
+## Deploying to Azure
+
+The connectors listed in [`azure-connectors.json`](azure-connectors.json) are deployed to Azure Container Apps from the Deliverance platform tools (**InOrbit Azure Deploy** in the tools GUI), one container app per connector:
+
+- The image is built in the Azure Container Registry (`az acr build`) from this checkout, from each connector's `docker/Dockerfile`, so it needs no local Docker. The Dockerfiles must therefore build without BuildKit (no `RUN --mount`).
+- The connector's `fleet.yaml` is mounted at `/config/fleet.yaml` and its environment file is passed as secret environment variables. Both are kept in the platform tools, not here.
+- A connector with a `dataDir` keeps that folder on an Azure Files share, so its state survives restarts.
+
+To deploy a new connector, give it a `docker/Dockerfile` and add it to `azure-connectors.json`.
 
 ## Running alongside the Deliverance Platform integrations
 

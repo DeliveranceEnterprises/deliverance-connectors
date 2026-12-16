@@ -1,0 +1,40 @@
+{
+  "_comment": "Connectors that the platform tools (InOrbit Azure Deploy) can build and deploy to Azure, one container app each. dir: the connector's folder (build context, with docker/Dockerfile). image: repository name in the registry. args: replaces the image's CMD. dataDir: a folder kept across restarts (an Azure Files share). webhookPortKey: the fleet.yaml key whose port, when set, gets public HTTPS ingress. demo: shown as a demo, never needed in production. ipAllowlist: the vendor only accepts allowlisted IPs; the connector logs its public IP and the tools offer a way to read it.",
+  "connectors": [
+    {
+      "name": "keenon",
+      "label": "Keenon",
+      "dir": "keenon_connector",
+      "image": "keenon-connector",
+      "webhookPortKey": "webhook_port",
+      "ipAllowlist": true
+    },
+    {
+      "name": "allybot",
+      "label": "Allybot",
+      "dir": "allybot_connector",
+      "image": "allybot-connector"
+    },
+    {
+      "name": "autoxing",
+      "label": "AutoXing",
+      "dir": "autoxing_connector",
+      "image": "autoxing-connector",
+      "dataDir": "/app/data"
+    },
+    {
+      "name": "ezviz",
+      "label": "Ezviz",
+      "dir": "ezviz_connector",
+      "image": "ezviz-connector"
+    },
+    {
+      "name": "turtlebot",
+      "label": "TurtleBot demo",
+      "dir": "turtlebot_connector",
+      "image": "turtlebot-connector",
+      "args": ["--config", "/config/fleet.yaml"],
+      "demo": true
+    }
+  ]
+}
