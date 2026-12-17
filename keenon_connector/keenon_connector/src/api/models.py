@@ -4,6 +4,7 @@
 
 """Shared data models and helpers for the Keenon API integration."""
 
+import io
 import math
 import struct
 import time
@@ -31,6 +32,44 @@ def keenon_map_origin(width_px: int, height_px: int) -> tuple[float, float]:
     half_w = width_px * KEENON_MAP_RESOLUTION / 2
     half_h = height_px * KEENON_MAP_RESOLUTION / 2
     return -half_w, -half_h
+
+def rotate_png_180(image: bytes) -> bytes:
+    """Return the PNG image turned 180 degrees."""
+    # Pillow comes with the InOrbit Edge SDK.
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image)) as img:
+        out = io.BytesIO()
+        img.transpose(Image.Transpose.ROTATE_180).save(out, format="PNG")
+    return out.getvalue()
+
+
+def keenon_map_frame(
+    image: bytes, origin_position: dict | None
+) -> tuple[bytes, float, float]:
+    """Return (png, origin_x, origin_y) to publish a Keenon map in InOrbit.
+
+    A T-series map is centred on the navigation origin. A map with a dynamic
+    origin (an S100's) is turned 180 degrees with respect to the robot
+    coordinates, and Keenon sends in ``originPosition`` the position in metres
+    that goes with it. Turned back, its bottom-left corner is at
+    (originX, originY). If the origin is missing, or is for an image of another
+    size, the map is treated as a centred one.
+    """
+    width, height = png_dimensions(image)
+    pos = origin_position or {}
+    origin_x, origin_y = pos.get("originX"), pos.get("originY")
+    if (
+        pos.get("isDynamic") is True
+        and pos.get("width") == width
+        and pos.get("height") == height
+        and isinstance(origin_x, (int, float))
+        and isinstance(origin_y, (int, float))
+    ):
+        return rotate_png_180(image), float(origin_x), float(origin_y)
+    centred_x, centred_y = keenon_map_origin(width, height)
+    return image, centred_x, centred_y
+
 
 ROBOT_STATE_MAP: dict[int, str] = {
     1: "on_task",
@@ -126,18 +165,24 @@ def detect_robot_type(robot_model: str | None) -> str:
     return "food"
 
 
-def parse_coordinate(coordinate: str) -> tuple[float, float, float] | None:
+def parse_coordinate(coordinate: str) -> tuple[float, float, float | None] | None:
     """Parse Keenon 'x,y,angle_degrees' string into (x, y, yaw_radians).
 
-    Returns None if parsing fails.
+    The yaw is None when the robot reports no heading (an S100 sends
+    "x,y,null"). Returns None if x or y cannot be parsed.
     """
     try:
         parts = coordinate.split(",")
         if len(parts) < 3:
             return None
-        return float(parts[0]), float(parts[1]), math.radians(float(parts[2]))
+        x, y = float(parts[0]), float(parts[1])
     except (ValueError, AttributeError):
         return None
+    try:
+        yaw = math.radians(float(parts[2]))
+    except ValueError:
+        yaw = None
+    return x, y, yaw
 
 
 @dataclass

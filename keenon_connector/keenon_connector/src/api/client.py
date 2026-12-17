@@ -415,13 +415,13 @@ class KeenonAPIClient:
             "/api/open/scene/v1/robot/task/info", params={"taskNo": task_no}
         )
 
-    async def get_map(
+    async def get_map_with_origin(
         self,
         scene_code: str,
         floor_info: str,
         building_info: str = "",
-    ) -> bytes | None:
-        """Fetch map image for a scene/floor (base64-encoded PNG)."""
+    ) -> tuple[bytes | None, dict | None]:
+        """Fetch the map image of a scene/floor (base64-encoded PNG) and its originPosition."""
         params: dict[str, str] = {
             "sceneCode": scene_code,
             "floorInfo": floor_info,
@@ -433,10 +433,20 @@ class KeenonAPIClient:
             content = data.get("content")
             if content:
                 try:
-                    return base64.b64decode(content)
+                    return base64.b64decode(content), data.get("originPosition")
                 except Exception:
                     logger.warning("Could not base64-decode map content")
-        return None
+        return None, None
+
+    async def get_map(
+        self,
+        scene_code: str,
+        floor_info: str,
+        building_info: str = "",
+    ) -> bytes | None:
+        """Fetch map image for a scene/floor (base64-encoded PNG)."""
+        image, _ = await self.get_map_with_origin(scene_code, floor_info, building_info)
+        return image
 
     # ------------------------------------------------------------------
     # Command endpoints

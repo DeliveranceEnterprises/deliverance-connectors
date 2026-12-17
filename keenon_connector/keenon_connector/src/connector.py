@@ -29,8 +29,7 @@ from keenon_connector.src.api.models import (
     WATER_TANK_STATE_MAP,
     RobotState,
     clean_scram_active,
-    keenon_map_origin,
-    png_dimensions,
+    keenon_map_frame,
 )
 from keenon_connector.src.api.webhook_receiver import KeenonWebhookReceiver
 from keenon_connector.src.commands import (
@@ -437,15 +436,14 @@ class KeenonConnector(FleetConnector):
         if not state or not state.floor or self._api_client is None:
             return None
         try:
-            image_bytes = await self._api_client.get_map(
+            image_bytes, origin_position = await self._api_client.get_map_with_origin(
                 scene_code=frame_id,
                 floor_info=state.floor,
                 building_info=state.building or "",
             )
             if not image_bytes:
                 return None
-            width, height = png_dimensions(image_bytes)
-            origin_x, origin_y = keenon_map_origin(width, height)
+            image_bytes, origin_x, origin_y = keenon_map_frame(image_bytes, origin_position)
             return MapConfigTemp(
                 image=image_bytes,
                 map_id=frame_id,

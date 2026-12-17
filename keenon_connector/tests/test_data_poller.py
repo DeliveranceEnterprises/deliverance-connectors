@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from keenon_connector.src.api import data_poller as dp
 from keenon_connector.src.api.data_poller import DataPoller
 from keenon_connector.src.api.models import TERMINAL_TASK_STATUSES, RobotState
@@ -88,3 +90,38 @@ async def test_failed_clean_status_drops_the_emergency_stop() -> None:
 
     assert state.api_connected is True  # the other calls succeeded
     assert state.clean_scram is None
+
+
+def _location_poller(location: dict | None) -> DataPoller:
+    client = MagicMock()
+    client.get_robot_location = AsyncMock(return_value=location)
+    return DataPoller(client, {}, {}, {}, update_freq=1.0)
+
+
+async def test_location_without_heading_keeps_the_position() -> None:
+    poller = _location_poller({"coordinate": "0.01,-3.9,null", "floor": 1})
+    state = RobotState(robot_type="food")
+
+    await poller._update_location("SN1", state)
+
+    assert (state.x, state.y) == (0.01, -3.9)
+    assert state.yaw == 0.0  # no heading reported yet, so the pose is still published
+
+
+async def test_location_without_heading_keeps_the_last_heading() -> None:
+    poller = _location_poller({"coordinate": "1.0,2.0,null"})
+    state = RobotState(robot_type="food", yaw=1.25)
+
+    await poller._update_location("SN1", state)
+
+    assert (state.x, state.y, state.yaw) == (1.0, 2.0, 1.25)
+
+
+async def test_location_with_heading_updates_the_yaw() -> None:
+    poller = _location_poller({"coordinate": "3.9,1.54,180"})
+    state = RobotState(robot_type="food", yaw=0.3)
+
+    await poller._update_location("SN1", state)
+
+    assert (state.x, state.y) == (3.9, 1.54)
+    assert state.yaw == pytest.approx(3.141592653589793)
