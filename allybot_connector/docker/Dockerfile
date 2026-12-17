@@ -17,12 +17,12 @@ WORKDIR /app
 # Install only the dependencies using the lockfile.
 # README.md is included because it is referenced by pyproject.toml.
 COPY pyproject.toml README.md uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
+RUN \
     uv sync --locked --no-install-project --no-dev
 
 # Add the project source code and install it.
 COPY allybot_connector/ ./allybot_connector/
-RUN --mount=type=cache,target=/root/.cache/uv \
+RUN \
     uv sync --locked --no-dev
 
 # Must match the Python base used by the uv image above

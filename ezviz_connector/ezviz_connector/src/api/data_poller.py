@@ -70,13 +70,17 @@ class DataPoller:
                 pass
 
     def _apply(self, state: CameraState, raw: dict) -> None:
-        state.online = _to_int(raw.get("status")) == 1
-        state.name = raw.get("name") or raw.get("deviceName") or state.name
-        state.category = raw.get("category") or state.category
-        state.subcategory = raw.get("subcategory") or state.subcategory
-        state.firmware = raw.get("version") or state.firmware
+        # pyezvizapi's get_device_infos nests the device under "deviceInfos" and the
+        # Wi-Fi link under "WIFI"; a flat dict (the camera status shape) is read as is.
+        info = raw.get("deviceInfos") if isinstance(raw.get("deviceInfos"), dict) else raw
+        wifi = raw.get("WIFI") if isinstance(raw.get("WIFI"), dict) else {}
+        state.online = _to_int(info.get("status")) == 1
+        state.name = info.get("name") or info.get("deviceName") or state.name
+        state.category = info.get("deviceCategory") or info.get("category") or state.category
+        state.subcategory = info.get("deviceSubCategory") or info.get("subcategory") or state.subcategory
+        state.firmware = info.get("version") or state.firmware
         state.battery_percent = _to_int(raw.get("battery_level"))
-        state.signal_percent = _to_int(raw.get("signal"))
+        state.signal_percent = _to_int(wifi.get("signal", raw.get("signal")))
         motion = raw.get("Motion_Trigger")
         state.motion_triggered = bool(motion) if motion is not None else state.motion_triggered
         state.last_motion_ts = _to_int(raw.get("last_alarm_time")) or state.last_motion_ts
@@ -86,5 +90,5 @@ class DataPoller:
         # Stash anything else interesting for debugging.
         state.extra = {
             "polled_at": int(time.time() * 1000),
-            "raw_status": raw.get("status"),
+            "raw_status": info.get("status"),
         }

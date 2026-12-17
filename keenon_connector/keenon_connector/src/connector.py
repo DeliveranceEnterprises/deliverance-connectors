@@ -15,7 +15,7 @@ from inorbit_connector.models import MapConfigTemp
 from inorbit_edge.robot import COMMAND_CUSTOM_COMMAND
 
 from keenon_connector import __version__ as connector_version
-from keenon_connector.src.api.client import KeenonAPIClient
+from keenon_connector.src.api.client import KeenonAPIClient, public_ip
 from keenon_connector.src.api.data_poller import DataPoller
 from keenon_connector.src.api.models import (
     CLEAN_MAIN_STATE_MAP,
@@ -99,6 +99,9 @@ class KeenonConnector(FleetConnector):
     @override
     async def _connect(self) -> None:
         cfg = self._keenon_cfg
+        # Keenon only accepts logins from allowlisted IPs, and a cloud host's address can
+        # change on a restart: log it, so it can be added to the allowlist.
+        self._logger.info("Public IP (for the Keenon IP allowlist): %s", await public_ip() or "unknown")
         self._api_client = KeenonAPIClient(
             api_domain=cfg.api_domain,
             client_id=cfg.client_id,
