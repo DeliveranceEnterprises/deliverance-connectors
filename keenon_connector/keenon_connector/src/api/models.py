@@ -126,18 +126,24 @@ def detect_robot_type(robot_model: str | None) -> str:
     return "food"
 
 
-def parse_coordinate(coordinate: str) -> tuple[float, float, float] | None:
+def parse_coordinate(coordinate: str) -> tuple[float, float, float | None] | None:
     """Parse Keenon 'x,y,angle_degrees' string into (x, y, yaw_radians).
 
-    Returns None if parsing fails.
+    The yaw is None when the robot reports no heading (an S100 sends
+    "x,y,null"). Returns None if x or y cannot be parsed.
     """
     try:
         parts = coordinate.split(",")
         if len(parts) < 3:
             return None
-        return float(parts[0]), float(parts[1]), math.radians(float(parts[2]))
+        x, y = float(parts[0]), float(parts[1])
     except (ValueError, AttributeError):
         return None
+    try:
+        yaw = math.radians(float(parts[2]))
+    except ValueError:
+        yaw = None
+    return x, y, yaw
 
 
 @dataclass

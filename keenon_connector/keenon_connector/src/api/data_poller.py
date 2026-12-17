@@ -175,7 +175,13 @@ class DataPoller:
         if coord:
             parsed = parse_coordinate(coord)
             if parsed:
-                state.x, state.y, state.yaw = parsed
+                state.x, state.y, yaw = parsed
+                # A robot with no heading (an S100) keeps its last one, or 0.0
+                # at first, so that its position is still published.
+                if yaw is not None:
+                    state.yaw = yaw
+                elif state.yaw is None:
+                    state.yaw = 0.0
         state.floor = str(loc.get("floor", ""))
         state.building = loc.get("building", "")
         state.elevator_status = loc.get("takeElevatorStatus")
